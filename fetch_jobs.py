@@ -1,17 +1,12 @@
-"""Pull every posting from the live boards and normalize the three ATS shapes into one record."""
-import json, re, sys, urllib.request, urllib.error
+"""Pull every posting from the live boards, normalize three ATS shapes, split by hub."""
+import json, sys, urllib.request, urllib.error
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-DATA = Path(__file__).parent / "data"
+from hubs import HUBS, role_in
 
-BAY_AREA = re.compile(
-    r"San Francisco|SF Bay|Bay Area|Palo Alto|Mountain View|Oakland|Berkeley|"
-    r"San Mateo|Menlo Park|Sunnyvale|Redwood City|Santa Clara|San Jose|Cupertino|"
-    r"Foster City|South San Francisco|Emeryville|Burlingame|Belmont, CA|Alameda",
-    re.I,
-)
+DATA = Path(__file__).parent / "data"
 
 
 def get(url, timeout=25):
@@ -59,9 +54,10 @@ def pull(board):
         job = normalize(board, raw)
         if not job["title"] or not job["url"]:
             continue
+        job["hubs"] = {h: rem for h in HUBS for ok, rem in [role_in(h, board, job["location"])] if ok}
         job.update(company=board["name"], slug=board["slug"], ats=board["ats"],
                    batch=board.get("batch"), team_size=board.get("team_size"),
-                   one_liner=board.get("one_liner"))
+                   one_liner=board.get("one_liner"), source=board.get("source", "yc"))
         out.append(job)
     return out
 
@@ -73,11 +69,20 @@ def main():
         jobs = [j for batch in pool.map(pull, boards) for j in batch]
 
     (DATA / "jobs-all.json").write_text(json.dumps(jobs, indent=1))
-    bay = [j for j in jobs if BAY_AREA.search(j["location"])]
-    (DATA / "jobs-bay.json").write_text(json.dumps(bay, indent=1))
+    print(f"{len(jobs)} postings total", file=sys.stderr)
 
-    print(f"{len(jobs)} postings total, {len(bay)} in the Bay Area", file=sys.stderr)
-    print(f"across {len({j['slug'] for j in bay})} companies", file=sys.stderr)
+    for hub in HUBS:
+        rows = []
+        for j in jobs:
+            if hub not in j["hubs"]:
+                continue
+            row = {k: v for k, v in j.items() if k != "hubs"}
+            row["remote"] = j["hubs"][hub]
+            rows.append(row)
+        (DATA / f"jobs-{hub}.json").write_text(json.dumps(rows, indent=1))
+        onsite = sum(1 for r in rows if not r["remote"])
+        print(f"  {hub}: {len(rows)} roles ({onsite} on-site, {len(rows)-onsite} remote) "
+              f"across {len({r['slug'] for r in rows})} companies", file=sys.stderr)
 
 
 if __name__ == "__main__":

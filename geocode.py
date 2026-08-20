@@ -11,18 +11,14 @@ import json, os, re, sys, time, urllib.request, urllib.error
 from collections import Counter
 from pathlib import Path
 
+from hubs import HUBS, in_bounds
+
 DATA = Path(__file__).parent / "data"
 ENDPOINT = "https://places.googleapis.com/v1/places:searchText"
 FIELDS = "places.displayName,places.formattedAddress,places.location,places.types,places.businessStatus"
 
-# Bay Area bounding box. A pin outside this is a wrong-city match, not an office.
-BOUNDS = dict(lat=(37.20, 38.10), lng=(-122.60, -121.75))
-BIAS = {"circle": {"center": {"latitude": 37.7749, "longitude": -122.4194}, "radius": 50000.0}}
 
 
-CITIES = ["San Francisco", "Palo Alto", "Mountain View", "Oakland", "Berkeley", "San Mateo",
-          "Menlo Park", "Sunnyvale", "Redwood City", "Santa Clara", "San Jose", "Cupertino",
-          "Foster City", "South San Francisco", "Emeryville", "Burlingame", "Alameda"]
 
 # Places returns a WeWork or a mail drop for startups with no real listing.
 # Real buildings, wrong answer, so flag them rather than trust them.
@@ -33,7 +29,7 @@ GENERIC = re.compile(r"wework|regus|coworking|virtual office|mailbox|post office
 FILLER = {"inc", "llc", "ltd", "corp", "corporation", "co", "company", "holdings",
           "headquarters", "hq", "office", "offices", "the", "and", "ai", "io", "labs",
           "lab", "technologies", "technology", "tech", "inc.", "usa", "us"}
-FILLER |= {w.lower() for city in CITIES for w in city.split()}
+FILLER |= {w.lower() for hub in HUBS.values() for city in hub["cities"] for w in city.split()}
 
 
 def tokens(s):
@@ -65,18 +61,23 @@ def name_matches(company, display):
     return 0.0
 
 
-def city_for(location_strings):
-    """A company's city is whichever one its postings name most often."""
+def city_for(hub, location_strings):
+    """A company's city is whichever one its postings name most often.
+
+    All-remote companies name none, so the hub's main city is the fallback.
+    """
     counts = Counter()
     for loc in location_strings:
-        for city in CITIES:
+        for city in HUBS[hub]["cities"]:
             if re.search(re.escape(city), loc, re.I):
                 counts[city] += 1
-    return counts.most_common(1)[0][0] if counts else "San Francisco"
+    return counts.most_common(1)[0][0] if counts else HUBS[hub]["default_city"]
 
 
-def search(query, key):
-    body = json.dumps({"textQuery": query, "locationBias": BIAS, "maxResultCount": 3}).encode()
+def search(query, hub, key):
+    lat, lng = HUBS[hub]["center"]
+    bias = {"circle": {"center": {"latitude": lat, "longitude": lng}, "radius": 50000.0}}
+    body = json.dumps({"textQuery": query, "locationBias": bias, "maxResultCount": 3}).encode()
     req = urllib.request.Request(
         ENDPOINT, data=body,
         headers={"Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELDS},
@@ -85,10 +86,10 @@ def search(query, key):
         return json.load(r).get("places", [])
 
 
-def resolve(company, city, key):
-    query = f"{company}, {city}, CA"
+def resolve(company, hub, city, key):
+    query = f"{company}, {city}, {HUBS[hub]['state']}"
     try:
-        places = search(query, key)
+        places = search(query, hub, key)
     except urllib.error.HTTPError as e:
         detail = e.read().decode()[:300]
         if e.code in (401, 403):
@@ -103,7 +104,7 @@ def resolve(company, city, key):
         lat, lng = loc.get("latitude"), loc.get("longitude")
         if lat is None or lng is None:
             continue
-        if not (BOUNDS["lat"][0] <= lat <= BOUNDS["lat"][1] and BOUNDS["lng"][0] <= lng <= BOUNDS["lng"][1]):
+        if not in_bounds(hub, lat, lng):
             continue
         score = name_matches(company, display)
         if score < 0.6:
@@ -123,19 +124,27 @@ def main():
     if not key:
         sys.exit("set GOOGLE_MAPS_API_KEY (Places API New must be enabled on the project)")
 
-    jobs = json.loads((DATA / "jobs-bay.json").read_text())
-    by_company = {}
-    for j in jobs:
-        by_company.setdefault(j["company"], []).append(j["location"])
+    hubs = sys.argv[1:] or list(HUBS)
+    for hub in hubs:
+        if hub not in HUBS:
+            sys.exit(f"unknown hub {hub!r}; known: {', '.join(HUBS)}")
 
     out_path = DATA / "geocoded.json"
     cache = json.loads(out_path.read_text()) if out_path.exists() else {}
 
-    todo = [c for c in by_company if c not in cache]
-    print(f"{len(cache)} cached, resolving {len(todo)} companies...", file=sys.stderr)
+    todo = []
+    for hub in hubs:
+        by_company = {}
+        for j in json.loads((DATA / f"jobs-{hub}.json").read_text()):
+            by_company.setdefault(j["company"], []).append(j["location"])
+        todo += [(f"{hub}:{c}", hub, c, locs) for c, locs in by_company.items()
+                 if f"{hub}:{c}" not in cache]
 
-    for i, company in enumerate(todo, 1):
-        cache[company] = resolve(company, city_for(by_company[company]), key)
+    print(f"{len(cache)} cached, resolving {len(todo)} companies "
+          f"across {', '.join(hubs)}...", file=sys.stderr)
+
+    for i, (cache_key, hub, company, locs) in enumerate(todo, 1):
+        cache[cache_key] = resolve(company, hub, city_for(hub, locs), key)
         if i % 25 == 0 or i == len(todo):
             out_path.write_text(json.dumps(cache, indent=1))  # checkpoint so a crash costs nothing
             print(f"  {i}/{len(todo)}", file=sys.stderr)

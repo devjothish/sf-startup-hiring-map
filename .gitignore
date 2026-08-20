@@ -3,5 +3,4 @@ site/index.html
 
 # Derived snapshots. Regenerate with harvest.py / fetch_jobs.py.
 data/yc-hiring.json
-data/jobs-all.json
-data/jobs-bay.json
+data/jobs-*.json

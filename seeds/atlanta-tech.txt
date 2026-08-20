@@ -1,0 +1,71 @@
+# Metro Atlanta tech companies. Format: token | Display Name | what they do
+#
+# Why this file exists: only 11 YC companies hire in Atlanta, so the YC
+# directory cannot carry this hub the way it carries the Bay Area. Name and
+# blurb are here because these companies are not in that directory, so nothing
+# else supplies them.
+#
+# Why entries must be Atlanta-headquartered, not just Atlanta-adjacent:
+# hubs.hq_in() trusts this list. A company listed here has its remote roles
+# counted as Atlanta roles, because Atlanta companies post "Remote - US" far
+# more often than they post "Atlanta, GA". Calendly, Salesloft and Roadie are
+# all-remote right now and would otherwise vanish from their own city.
+#
+# So a wrong entry is not free. A token that resolves to a live board for a
+# company based somewhere else silently imports that company's remote roles.
+# Tokens removed for exactly that reason: storable (Austin), tenna (New Jersey),
+# motus (Boston), zinnia (New Jersey), torchdental (NYC), salesmsg (Florida),
+# flock (a UK company, not Flock Safety), and the bare words florence, gather,
+# nuvem and reliant, which resolve to unrelated companies.
+#
+# Dead tokens cost nothing: harvest.py drops anything that does not answer.
+
+# Confirmed live and Atlanta-headquartered
+onetrust           | OneTrust            | Privacy, security and governance software
+salesloft          | Salesloft           | Sales engagement platform
+calendly           | Calendly            | Scheduling automation
+greenlight         | Greenlight          | Debit cards and banking for families
+padsplit           | PadSplit            | Shared housing marketplace
+finquery           | FinQuery            | Lease and contract accounting software
+trellahealth       | Trella Health       | Analytics for post-acute healthcare
+roadie             | Roadie              | Same-day local delivery, owned by UPS
+florencehealthcare | Florence Healthcare | Clinical trial site software
+callrail           | CallRail            | Call tracking and marketing attribution
+fullstory          | FullStory           | Digital experience and session analytics
+rialtic            | Rialtic             | Payment integrity for health plans
+verusen            | Verusen             | AI for industrial materials data
+pindropsecurity    | Pindrop             | Voice security and fraud detection
+groundfloorfinance | Groundfloor         | Real estate lending marketplace
+
+# Atlanta companies with no live board on these three ATS today
+stord              | Stord               | Cloud supply chain and fulfillment
+cardlytics         | Cardlytics          | Purchase-data advertising
+bakkt              | Bakkt               | Crypto and loyalty infrastructure
+bitpay             | BitPay              | Crypto payment processing
+flocksafety        | Flock Safety        | License plate cameras for public safety
+aprimo             | Aprimo              | Marketing resource management
+sharecare          | Sharecare           | Digital health platform
+terminus           | Terminus            | Account-based marketing
+rubicontechnologies| Rubicon             | Waste and recycling software
+corecard           | CoreCard            | Card issuing and processing software
+repayonline        | REPAY               | Payment processing
+incommpayments     | InComm Payments     | Prepaid and payments technology
+aptean             | Aptean              | Industry-specific ERP software
+secureworks        | Secureworks         | Managed detection and response
+equifax            | Equifax             | Consumer credit reporting
+globalpayments     | Global Payments     | Merchant payment processing
+ncrvoyix           | NCR Voyix           | Retail and restaurant point of sale
+greensky           | GreenSky            | Point-of-sale consumer lending
+kabbage            | Kabbage             | Small business lending
+carputty           | Carputty            | Vehicle financing
+singleops          | SingleOps           | Software for green industry contractors
+springbot          | Springbot           | Ecommerce marketing automation
+boxlock            | BoxLock             | Smart delivery locks
+hannonhill         | Hannon Hill         | Web content management
+ware2go            | Ware2Go             | Fulfillment network, owned by UPS
+instantfinancial   | Instant Financial   | Earned wage access
+clearwave          | Clearwave           | Patient check-in for healthcare
+leasequery         | LeaseQuery          | Lease accounting, now FinQuery
+patientco          | Patientco           | Healthcare payments
+intelligentsystems | Intelligent Systems | Fintech holding company
+grayscalelabs      | Grayscale           | Hourly hiring software
